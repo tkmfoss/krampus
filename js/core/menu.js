@@ -11,7 +11,13 @@ const Menu = {
     this.el.addEventListener('pointerdown', () => { this.padMode = false; this.el.querySelectorAll('.padf').forEach(n => n.classList.remove('padf')); });
     this.el.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) { Sfx.blip(); this.act(a.dataset.act, a.dataset.arg); } });
     this.el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'phone-q') this.act('search'); if (e.key === 'Escape') this.close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.open_) this.close(); });
+    document.addEventListener('keydown', e => {
+  	if (e.key === 'Escape' && this.open_) {
+    		e.preventDefault();
+    		e.stopPropagation();
+    		this.close();
+  	}
+  });
   },
   get isOpen() { return this.open_; },
   icon(id) {
