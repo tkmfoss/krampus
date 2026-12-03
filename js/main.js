@@ -39,7 +39,8 @@ window.addEventListener('load', () => {
   };
   const mute = document.getElementById('btn-mute'), fs = document.getElementById('btn-fs');
   if (!canFs) fs.style.display = 'none';                                  // iPhone Safari has no fullscreen API (use Add to Home Screen)
-  fs.onclick = toggleFs; mute.onclick = () => { Sfx.init(); mute.textContent = Sfx.toggleMute() ? '🔇' : '🔊'; };
+  fs.onclick = () => { toggleFs(); fs.blur(); };
+  mute.onclick = () => { Sfx.init(); mute.textContent = Sfx.toggleMute() ? '🔇' : '🔊'; mute.blur(); };
   const unlock = () => { Sfx.init(); Music.retry(); };
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(t => window.addEventListener(t, unlock, { passive: true }));   // Android Chrome only counts pointerup/touchend as a user gesture
   // phones: first real tap -> fullscreen + landscape lock (the browser bars eat a third of a landscape screen); the button toggles it back

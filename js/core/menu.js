@@ -24,9 +24,28 @@ const Menu = {
     this.el.classList.remove('hidden'); document.body.classList.add('menu-open'); if (window.Ctl) Ctl.releaseTouch(); this.render(); Sfx.select();
   },
   close() {
-    if (!this.open_) return; Settings.capturing = null; this.closedAt = performance.now(); this.open_ = false; Game.uiOpen = false; this.el.classList.add('hidden'); document.body.classList.remove('menu-open'); this.el.innerHTML = '';
+    if (!this.open_) return;
+
+    // Release keyboard focus if an element inside the menu is currently focused.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && this.el.contains(active)) {
+      active.blur();
+    }
+
+    Settings.capturing = null;
+    this.closedAt = performance.now();
+    this.open_ = false;
+    Game.uiOpen = false;
+
+    this.el.classList.add('hidden');
+    document.body.classList.remove('menu-open');
+    this.el.innerHTML = '';
+
     document.dispatchEvent(new CustomEvent('krampus-menu-closed'));
-    const w = this.waiters; this.waiters = []; w.forEach(r => r());
+
+    const w = this.waiters;
+    this.waiters = [];
+    w.forEach(r => r());
   },
   shop(stock) { this.open('shop', { stock, shopTab: 'buy', msg: 'Ivo: "Take your time. The cold keeps."' }); return this.wait(); },
 
