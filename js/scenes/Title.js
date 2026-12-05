@@ -77,6 +77,9 @@ class TitleScene extends Phaser.Scene {
     kb.on('keydown-UP', () => this.move(-1)); kb.on('keydown-W', () => this.move(-1));
     kb.on('keydown-DOWN', () => this.move(1)); kb.on('keydown-S', () => this.move(1));
     kb.on('keydown-ENTER', () => this.choose()); kb.on('keydown-SPACE', () => this.choose());
+    kb.on('keydown-ESC', () => {
+  	if (!Menu.isOpen) {Menu.open('save');}
+    });
     this.onLoaded = () => { this.cameras.main.fadeOut(400); this.time.delayedCall(420, () => this.scene.start('World', { map: Game.S.map, resume: true })); };
     document.addEventListener('krampus-loaded', this.onLoaded);
     this.events.once('shutdown', () => document.removeEventListener('krampus-loaded', this.onLoaded));
