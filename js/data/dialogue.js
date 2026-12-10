@@ -227,8 +227,8 @@ const SCRIPTS = {
 
   crypt_records: [
     N('Ledgers, one for every Christmas Eve. Each lists a name and a reason, in the same rust-brown ink.'),
-    N('"1969. Anton Hale. Wrote his brother\'s name in anger. The brother was taken. Anton rang the bell five times and bargained for the sixth."'),
-    N('"Flodur, reindeer of the sleigh, bound in the bargain. Term: until a Hale child sets him free."'), { note: 'ledger' },
+    N('"1969. Anton Volkov. Wrote his brother\'s name in anger. The brother was taken. Anton rang the bell five times and bargained for the sixth."'),
+    N('"Flodur, reindeer of the sleigh, bound in the bargain. Term: until a Volkov child sets him free."'), { note: 'ledger' },
   ],
   crypt_names: [
     N('The newest page is nearly blank. Two lines, still damp: "{hero}" and "{sib}".'),
