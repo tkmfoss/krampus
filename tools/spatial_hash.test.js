@@ -239,3 +239,90 @@ test('benchmark actual comparisons and median execution time for three cell size
     assert.ok(reduction >= 0.5); // timing is reported, never a flaky CI threshold
   }
 });
+
+/* Real map definitions and asset dimensions, without browser rendering. */
+function loadMapGame() {
+  const gameContext = vm.createContext({ Phaser: { Scene: class {} } });
+  for (const file of [
+    'js/config.js', 'js/data/assets_manifest.js', 'js/data/houses.js',
+    'js/data/tiles.js', 'js/data/props.js', 'js/data/items.js', 'js/core/state.js',
+    'js/data/maps.js', 'js/core/spatialHash.js', 'js/scenes/World.js'
+  ]) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), gameContext);
+  return vm.runInContext('({ Game, MAPS, WorldScene, TS, px, py })', gameContext);
+}
+
+function mapFixture(game, id, cellSize) {
+  const scene = new game.WorldScene();
+  scene.M = game.MAPS[id]();
+  scene.rects = []; scene.propById = {}; scene.events = new EventEmitter();
+  // Exercise the actual prop-building/indexing code with a rendering stub.
+  const sprite = { setOrigin() { return this; }, setDepth() { return this; },
+    setTint() { return this; }, setVisible() { return this; } };
+  scene.add = { image: () => sprite };
+  scene.initCollisionIndexes(cellSize);
+  scene.buildProps();
+  scene.npcs = scene.M.npcs.filter(d => !d.hideIf || !d.hideIf(game.Game)).map(def => ({
+    def, x: game.px(def.x), y: game.py(def.y), follow: !!def.follow,
+    big: def.sprite === 'KING' || !!def.bossSprite
+  }));
+  for (const npc of scene.npcs) scene.syncNpcCollision(npc);
+  return scene;
+}
+
+function realQueries(scene) {
+  let seed = 89234;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const points = Array.from({ length: 1200 }, () => [
+    rand() * scene.M.w * 32, rand() * scene.M.h * 32
+  ]);
+  // Include actual obstacle boundaries and NPC centers, not only open space.
+  for (const q of scene.rects) points.push([q.x0 - 4, q.y1], [q.x0 - 3.99, q.y1],
+    [(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2]);
+  for (const n of scene.npcs) points.push([n.x, n.y]);
+  return points;
+}
+
+function realMapRegression(game) {
+  for (const hero of ['sister', 'brother']) for (const night of [false, true]) {
+    game.Game.newGame(hero);
+    if (night) Object.assign(game.Game.S.flags, {
+      night: true, woke: true, guard_open: true, letter_posted: true, entered_house: true
+    });
+    for (const id of Object.keys(game.MAPS)) {
+      const scene = mapFixture(game, id, game.TS * 2);
+      const points = realQueries(scene);
+      for (const [x, y] of points) for (const withNpc of [false, true]) {
+        assert.equal(scene.canStand(x, y, withNpc), original(scene, x, y, withNpc),
+          id + ': ' + x + ',' + y);
+      }
+      scene.events.emit('shutdown');
+      assert.equal(scene.staticCollision.cells.size, 0);
+      assert.equal(scene.npcCollision.cells.size, 0);
+    }
+  }
+}
+
+function realMapBenchmark(game) {
+  game.Game.newGame('sister');
+  for (const id of ['village', 'forest', 'lake', 'house_main']) {
+    for (const size of [game.TS, game.TS * 2, game.TS * 4]) {
+      const scene = mapFixture(game, id, size), points = realQueries(scene);
+      const linear = () => points.map(([x, y]) => original(scene, x, y));
+      const hashed = () => points.map(([x, y]) => scene.canStand(x, y));
+      assert.deepEqual(hashed(), linear());
+      const linearChecks = countChecks(scene, linear, false);
+      const hashChecks = countChecks(scene, hashed, true);
+      const linearMs = medianTime(linear), hashMs = medianTime(hashed);
+      console.log(JSON.stringify({ map: id, cellSize: size, props: scene.rects.length,
+        queries: points.length, linearChecks, hashChecks, reductionPct: linearChecks ?
+          +(100 * (1 - hashChecks / linearChecks)).toFixed(2) : null,
+        linearMs: +linearMs.toFixed(3), hashMs: +hashMs.toFixed(3) }));
+      scene.events.emit('shutdown');
+    }
+  }
+}
+
+test('all real maps preserve original collisions for both heroes and story states', () =>
+  realMapRegression(loadMapGame()));
+test('real map benchmarks report collision checks and median timings', () =>
+  realMapBenchmark(loadMapGame()));
