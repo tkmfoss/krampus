@@ -64,7 +64,7 @@ const Menu = {
     const head = `<div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${k === t ? 'on' : ''}" data-act="tab" data-arg="${k}">${n}</button>`).join('')}<button class="x" data-act="close">✕</button></div>`;
     const body = { items: () => this.itemsHTML(), gear: () => this.gearHTML(), journal: () => this.journalHTML(), phone: () => this.phoneHTML(), save: () => this.saveHTML(), settings: () => this.settingsHTML(), quit: () => this.quitHTML() }[t]();
     this.el.innerHTML = `<div class="mwin">${head}<div class="mbody">${body}</div>${this.statusBar()}</div>`;
-    const q = this.el.querySelector('#phone-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    const q = this.el.querySelector('#phone-q'); if (q) { q.value = this.lastSearch; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     this.padRefocus();
   },
   settingsHTML() {
@@ -132,7 +132,7 @@ const Menu = {
     let inner = '';
     if (app === 'home') inner = `<div class="apps"><button data-act="papp" data-arg="messages"><i>✉</i>Messages</button><button data-act="papp" data-arg="browser"><i>◎</i>Browser</button><button data-act="tab" data-arg="journal"><i>✎</i>Journal</button></div><p class="dim center">No backpack slot used. Never leaves your pocket.</p>`;
     if (app === 'messages') inner = `<div class="msgs">${PHONE.messages.filter(m => m.when(Game)).map(m => `<div class="bubble"><b>${Game.fmt(m.from)}</b>${Game.fmt(m.text)}</div>`).join('')}</div>`;
-    if (app === 'browser') inner = `<div class="search"><input id="phone-q" type="text" placeholder="Search the web..." value="${this.lastSearch}" autocomplete="off" spellcheck="false"><button data-act="search">Go</button></div>
+    if (app === 'browser') inner = `<div class="search"><input id="phone-q" type="text" placeholder="Search the web..." autocomplete="off" spellcheck="false"><button data-act="search">Go</button></div>
       <div class="result">${this.phoneOut ? `<h5>${this.phoneOut.title}</h5><p>${this.phoneOut.body.replace(/\n/g, '<br>')}</p>` : '<p class="dim">Type something. Maybe try the things you care about.</p>'}</div>`;
     return `<div class="phone device-phone">${bar}<div class="pscr">${inner}</div><div class="pnav">${app !== 'home' ? '<button data-act="papp" data-arg="home">◂ Home</button>' : '<span class="phone-home-indicator"></span>'}</div></div>`;
   },
