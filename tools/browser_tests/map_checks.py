@@ -20,7 +20,8 @@ async def main():
             return Object.values(data).filter(Boolean).length;
         }""")
         check('new game reveals nearby map tiles', revealed > 0, revealed)
-        # Test: Fog-of-war line of sight respects walls.
+
+        # Test: Fog-of-war line of sight respects walls and corners.
         r = await h.js("""() => {
             const world = window.__game.scene.getScene('World');
             const originalBlocked = world.tileBlocked;
@@ -28,21 +29,52 @@ async def main():
 
             try {
                 world.staticCollision = null;
+                // One blocking tile directly across the path.
                 world.tileBlocked = (x, y) => x === 1 && y === 0;
-
+                const singleWallBlocks =
+                    world.explorationLineBlocked(16, 16, 80, 16);
+                // A longer wall made of several consecutive tiles.
+                world.tileBlocked = (x, y) =>
+                    y === 0 && x >= 1 && x <= 3;
+                const longWallBlocks =
+                    world.explorationLineBlocked(16, 16, 144, 16);
+                // An obstacle on a diagonal line near a corner.
+                world.tileBlocked = (x, y) => x === 1 && y === 1;
+                const cornerBlocks =
+                    world.explorationLineBlocked(16, 16, 80, 80);
+                // No obstacles should leave the route visible.
+                world.tileBlocked = () => false;
+                const openPathClear =
+                    !world.explorationLineBlocked(16, 48, 80, 48);
                 return {
-                    wallBlocks: world.explorationLineBlocked(16, 16, 80, 16),
-                    openPathClear: !world.explorationLineBlocked(16, 48, 80, 48)
+                    singleWallBlocks,
+                    longWallBlocks,
+                    cornerBlocks,
+                    openPathClear
                 };
             } finally {
                 world.tileBlocked = originalBlocked;
                 world.staticCollision = originalCollision;
             }
         }""")
-
         check(
-            'fog of war line of sight respects walls',
-            r['wallBlocks'] and r['openPathClear'],
+            'fog of war blocks visibility behind a single wall',
+            r['singleWallBlocks'],
+            r
+        )
+        check(
+            'fog of war blocks visibility behind a longer wall',
+            r['longWallBlocks'],
+            r
+        )
+        check(
+            'fog of war blocks diagonal visibility around a corner',
+            r['cornerBlocks'],
+            r
+        )
+        check(
+            'fog of war keeps unobstructed paths visible',
+            r['openPathClear'],
             r
         )
 
@@ -130,6 +162,143 @@ async def main():
             and r['rects'] >= 2,
             r
         )
+        # Test 4b: Visited-region selector switches maps safely.
+        r = await h.js("""() => {
+            const oldMap = Game.S.map;
+            const oldX = Game.S.x;
+            const oldY = Game.S.y;
+
+            Game.S.exploration = {
+                village: {'1,1': true},
+                forest: {'2,2': true}
+            };
+
+            Menu.mapRegion = 'village';
+            const villageHTML = Menu.mapHTML();
+
+            const buttons = [...new DOMParser()
+                .parseFromString(villageHTML, 'text/html')
+                .querySelectorAll('[data-act="mapregion"]')];
+
+            const regionNames = buttons.map(b => b.textContent.trim());
+            const hasVillage = buttons.some(
+                b => b.dataset.arg === 'village'
+            );
+            const hasForest = buttons.some(
+                b => b.dataset.arg === 'forest'
+            );
+            const hidesUnvisited = !buttons.some(
+                b => b.dataset.arg === 'attic'
+            );
+
+            // Select the forest through the normal menu action.
+            Menu.act('mapregion', 'forest');
+
+            const forestHTML = Menu.mapHTML();
+
+            return {
+                hasVillage,
+                hasForest,
+                hidesUnvisited,
+                regionNames,
+                switched: Menu.mapRegion === 'forest'
+                    && forestHTML.includes('The Taiga'),
+                playerHiddenOnOtherRegion:
+                    !forestHTML.includes('fill="#ffffff"'),
+                locationUnchanged:
+                    Game.S.map === oldMap
+                    && Game.S.x === oldX
+                    && Game.S.y === oldY
+            };
+        }""")
+
+        check(
+            'visited-region selector lists only explored regions',
+            r['hasVillage'] and r['hasForest'] and r['hidesUnvisited'],
+            r
+        )
+        check(
+            'selecting another region displays its map without moving the player',
+            r['switched'] and r['playerHiddenOnOtherRegion']
+            and r['locationUnchanged'],
+            r
+        )
+
+        # Test 4c: Region selector supports gamepad/D-pad navigation.
+        r = await h.js("""() => {
+            Game.S.exploration = {
+                village: {'1,1': true},
+                forest: {'2,2': true}
+            };
+
+            Menu.mapRegion = 'village';
+            Menu.open('map');
+
+            const items = Menu.padItems();
+            const villageIndex = items.findIndex(
+                b => b.dataset.act === 'mapregion'
+                    && b.dataset.arg === 'village'
+            );
+            const forestIndex = items.findIndex(
+                b => b.dataset.act === 'mapregion'
+                    && b.dataset.arg === 'forest'
+            );
+            if (villageIndex < 0 || forestIndex < 0) {
+                return {found: false};
+            }
+            // Focus the first region, navigate to the next, and activate.
+            Menu.padFocus(items[villageIndex]);
+            Menu.padNav(forestIndex - villageIndex, 0);
+
+            const focusedRegion =
+                document.activeElement.dataset.arg;
+
+            Menu.padOk();
+
+            return {
+                found: true,
+                focusedRegion,
+                selectedRegion: Menu.mapRegion,
+                switched: Menu.mapHTML().includes('The Taiga')
+            };
+        }""")
+        check(
+            'gamepad and D-pad navigation can select a visited region',
+            r['found'] and r['focusedRegion'] == 'forest'
+            and r['selectedRegion'] == 'forest' and r['switched'],
+            r
+        )
+
+        # Test 4d: Keyboard Enter activates a focused region button.
+        await h.js("() => Menu.act('mapregion', 'village')")
+        await h.pg.locator(
+            '.map-region-btn[data-arg="forest"]'
+        ).focus()
+        await h.pg.keyboard.press('Enter')
+        r = await h.js("""() => ({
+            selected: Menu.mapRegion,
+            switched: Menu.mapHTML().includes('The Taiga')
+        })""")
+        check(
+            'keyboard Enter activates the focused region',
+            r['selected'] == 'forest' and r['switched'],
+            r
+        )
+
+        # Test 4e: Pointer/touch click activates a region button.
+        await h.pg.locator(
+            '.map-region-btn[data-arg="village"]'
+        ).click()
+        r = await h.js("""() => ({
+            selected: Menu.mapRegion,
+            switched: Menu.mapHTML().includes('Wintervale')
+        })""")
+        check(
+            'pointer click activates the visited-region selector',
+            r['selected'] == 'village' and r['switched'],
+            r
+        )
+
         # Test 5: Discovered save points appear on the map.
         r = await h.js("""() => {
             const map = MAPS.village();

@@ -530,3 +530,31 @@ body.dlg-choice #touch{display:none!important}                                  
 .map-dot.chest { background: #f0c45b; }
 .map-dot.exit { background: #75d69a; }
 .map-dot.save { background: #75d69a; }
+
+/* Visited-region map selector */
+.map-region-selector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.map-region-btn {
+  padding: 7px 11px;
+  border: 1px solid #647487;
+  border-radius: 6px;
+  background: #263342;
+  color: #e5edf5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.map-region-btn.on {
+  background: #486b83;
+  border-color: #a9d8ef;
+  color: #ffffff;
+}
+.map-region-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}

@@ -122,8 +122,22 @@ const Menu = {
       <h4>Hats</h4>${S.owned.hats.map(i => `<button class="slot" data-act="equip" data-arg="${i}">${this.icon(i)}<span>${ITEMS[i].name}</span></button>`).join('') || '<p class="dim">No hats yet. Some are hidden...</p>'}</div></div>`;
   },
     mapHTML() {
-    const S = Game.S;
-    const mapId = S.map;
+      const S = Game.S;
+      const visitedMaps = Object.keys(S.exploration || {}).filter(id =>
+      MAPS[id] &&
+      S.exploration[id] &&
+      typeof S.exploration[id] === 'object' &&
+      Object.values(S.exploration[id]).some(Boolean)
+    );
+
+    const preferredMap = visitedMaps.includes(this.mapRegion)
+      ? this.mapRegion
+      : S.map;
+
+    const mapId = visitedMaps.includes(preferredMap)
+      ? preferredMap
+      : (visitedMaps[0] || S.map);
+
     const M = MAPS[mapId] ? MAPS[mapId]() : null;
 
     if (!M) return '<p class="dim">Map unavailable.</p>';
@@ -261,7 +275,9 @@ const Menu = {
 
     const playerX = (Number(S.x) / TS - minX) * scale;
     const playerY = (Number(S.y) / TS - minY) * scale;
-    const playerMarker = `<circle cx="${playerX}" cy="${playerY}" r="4" fill="#ffffff" stroke="#2879d0" stroke-width="2"/>`;
+    const playerMarker = mapId === S.map
+  ? `<circle cx="${playerX}" cy="${playerY}" r="4" fill="#ffffff" stroke="#2879d0" stroke-width="2"/>`
+  : '';
 
     const mapName = typeof MAP_NAMES !== 'undefined'
       ? (MAP_NAMES[mapId] || mapId)
@@ -269,8 +285,27 @@ const Menu = {
 
     const exploredCount = Object.values(explored).filter(Boolean).length;
 
-    return `<div class="world-map">
-      <h4>${mapName}</h4>
+    const regionSelector = visitedMaps.length > 1
+      ? `<div class="map-region-selector" aria-label="Visited regions">
+        ${visitedMaps.map(id => {
+          const name = typeof MAP_NAMES !== 'undefined'
+            ? (MAP_NAMES[id] || id)
+            : id;
+
+          return `<button
+            class="map-region-btn ${id === mapId ? 'on' : ''}"
+            data-act="mapregion"
+            data-arg="${id}"
+            aria-pressed="${id === mapId}">
+            ${name}
+          </button>`;
+        }).join('')}
+      </div>`
+    : '';
+
+return `<div class="world-map">
+  ${regionSelector}
+  <h4>${mapName}</h4>
       <p class="dim">Explore the world to reveal more areas. ${exploredCount} tiles discovered.</p>
       <div class="world-map-frame">
         <svg class="world-map-svg" viewBox="0 0 ${width} ${height}"
@@ -339,6 +374,7 @@ const Menu = {
       case 'reducemotion': Settings.reduceMotion = !Settings.reduceMotion; Settings.save(); break;
       case 'touchmode': Settings.touch = { auto: 'on', on: 'off', off: 'auto' }[Settings.touch]; Settings.save(); Ctl.refreshTouch(); break;
       case 'tab': this.tab = arg; this.opts = {}; this.selItem = null; break;
+      case 'mapregion': this.mapRegion = arg; break;
       case 'sel': this.selItem = arg; this.opts.msg = ''; break;
       case 'use': { const m = Game.useItem(arg); this.opts.msg = m || ''; if (m && m.startsWith('Used')) Sfx.heal(); break; }
       case 'drop': if (Game.has(arg)) Game.remove(arg); this.selItem = null; break;
