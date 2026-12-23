@@ -15,7 +15,7 @@ const Game = {
       inv: { shovel: 1, honey_cookie: 1 },
       equip: { weapon: 'shovel', lamp: null, hat: null },
       owned: { hats: [] },
-      flags: {}, defeated: {}, journal: [], quest: 'arrive', playtime: 0,
+      flags: {}, defeated: {}, journal: [], quest: 'arrive', playtime: 0, exploration: {},
     };
     const st = this.stats(); this.S.hp = st.maxHp; this.S.mp = st.maxMp;
     return this.S;
@@ -125,6 +125,9 @@ const Game = {
     try {
       const raw = localStorage.getItem(SAVE_PREFIX + i); if (!raw) return false;
       const d = JSON.parse(raw); if (!d || !HEROES[d.hero]) return false;
+      if (!d.exploration || typeof d.exploration !== 'object' || Array.isArray(d.exploration)) {
+        d.exploration = {};
+      }
       this.S = d; return true;
     } catch (e) { return false; }
   },

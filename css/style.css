@@ -480,3 +480,81 @@ body.menu-open #touch{display:none!important}
 body.dlg-open #joy,body.dlg-open #tbtns button:not(.big){display:none}
 body.dlg-open #tbtns{bottom:calc(47vh + env(safe-area-inset-bottom,0px))}          /* only A, raised above the dialogue frame */
 body.dlg-choice #touch{display:none!important}                                     /* the choices are tapped directly */
+
+/* Interactive world map */
+.world-map {
+  padding: 8px;
+  text-align: center;
+}
+.world-map-frame {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: auto;
+  max-height: 310px;
+  background: #101923;
+  border: 1px solid #46515e;
+  border-radius: 8px;
+  padding: 8px;
+}
+.world-map-svg {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  max-height: 290px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.map-dot.player { background: #ffffff; border: 2px solid #2879d0; }
+.map-dot.npc { background: #83b9ef; }
+.map-dot.quest { background: #ffd15c; }
+.map-dot.chest { background: #f0c45b; }
+.map-dot.exit { background: #75d69a; }
+.map-dot.save { background: #75d69a; }
+
+/* Visited-region map selector */
+.map-region-selector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.map-region-btn {
+  padding: 7px 11px;
+  border: 1px solid #647487;
+  border-radius: 6px;
+  background: #263342;
+  color: #e5edf5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.map-region-btn.on {
+  background: #486b83;
+  border-color: #a9d8ef;
+  color: #ffffff;
+}
+.map-region-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}

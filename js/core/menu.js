@@ -60,9 +60,9 @@ const Menu = {
     const S = Game.S, t = this.tab;
     if (!S) { const st = t === 'settings'; this.el.innerHTML = `<div class="mwin"><div class="tabs"><button class="tab ${st ? '' : 'on'}" data-act="tab" data-arg="save">Load game</button><button class="tab ${st ? 'on' : ''}" data-act="tab" data-arg="settings">Settings</button><button class="x" data-act="close">✕</button></div><div class="mbody">${st ? this.settingsHTML() : this.saveHTML()}</div></div>`; this.padRefocus(); return; }
     if (t === 'shop') { this.el.innerHTML = this.shopHTML(); return; }
-    const tabs = [['items', 'Backpack'], ['gear', 'Gear'], ['journal', 'Journal'], ['phone', 'Phone'], ['save', 'Save / Load'], ['settings', 'Settings'], ['quit', 'Quit']];
+    const tabs = [['items', 'Backpack'], ['gear', 'Gear'], ['journal', 'Journal'], ['map', 'Map'], ['phone', 'Phone'], ['save', 'Save / Load'], ['settings', 'Settings'], ['quit', 'Quit']];
     const head = `<div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${k === t ? 'on' : ''}" data-act="tab" data-arg="${k}">${n}</button>`).join('')}<button class="x" data-act="close">✕</button></div>`;
-    const body = { items: () => this.itemsHTML(), gear: () => this.gearHTML(), journal: () => this.journalHTML(), phone: () => this.phoneHTML(), save: () => this.saveHTML(), settings: () => this.settingsHTML(), quit: () => this.quitHTML() }[t]();
+    const body = { items: () => this.itemsHTML(), gear: () => this.gearHTML(), journal: () => this.journalHTML(), map: () => this.mapHTML(), phone: () => this.phoneHTML(), save: () => this.saveHTML(), settings: () => this.settingsHTML(), quit: () => this.quitHTML() }[t]();
     this.el.innerHTML = `<div class="mwin">${head}<div class="mbody">${body}</div>${this.statusBar()}</div>`;
     const q = this.el.querySelector('#phone-q'); if (q) { q.value = this.lastSearch; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     this.padRefocus();
@@ -121,6 +121,215 @@ const Menu = {
       <div class="side"><h4>Weapons &amp; lanterns</h4>${[...owned('weapon'), ...owned('lamp')].map(i => `<button class="slot" data-act="equip" data-arg="${i}">${this.icon(i)}<span>${ITEMS[i].name}</span></button>`).join('') || '<p class="dim">None.</p>'}
       <h4>Hats</h4>${S.owned.hats.map(i => `<button class="slot" data-act="equip" data-arg="${i}">${this.icon(i)}<span>${ITEMS[i].name}</span></button>`).join('') || '<p class="dim">No hats yet. Some are hidden...</p>'}</div></div>`;
   },
+    mapHTML() {
+      const S = Game.S;
+      const visitedMaps = Object.keys(S.exploration || {}).filter(id =>
+      MAPS[id] &&
+      S.exploration[id] &&
+      typeof S.exploration[id] === 'object' &&
+      Object.values(S.exploration[id]).some(Boolean)
+    );
+
+    const preferredMap = visitedMaps.includes(this.mapRegion)
+      ? this.mapRegion
+      : S.map;
+
+    const mapId = visitedMaps.includes(preferredMap)
+      ? preferredMap
+      : (visitedMaps[0] || S.map);
+
+    const M = MAPS[mapId] ? MAPS[mapId]() : null;
+
+    if (!M) return '<p class="dim">Map unavailable.</p>';
+
+    const explored = S.exploration && S.exploration[mapId]
+      ? S.exploration[mapId]
+      : {};
+
+    const scale = 7;
+    const seen = (x, y) => !!explored[`${x},${y}`];
+
+    const discovered = Object.keys(explored)
+      .filter(key => explored[key])
+      .map(key => key.split(',').map(Number))
+      .filter(([x, y]) =>
+       Number.isInteger(x) && Number.isInteger(y) &&
+       x >= 0 && y >= 0 && x < M.w && y < M.h
+    );
+
+    const playerTileX = Math.floor(Number(S.x) / TS);
+    const playerTileY = Math.floor(Number(S.y) / TS);
+
+    if (!discovered.length) {
+      discovered.push([playerTileX, playerTileY]);
+    }
+
+    const minX = Math.max(0, Math.min(...discovered.map(p => p[0])) - 2);
+    const minY = Math.max(0, Math.min(...discovered.map(p => p[1])) - 2);
+    const maxX = Math.min(M.w - 1, Math.max(...discovered.map(p => p[0])) + 2);
+    const maxY = Math.min(M.h - 1, Math.max(...discovered.map(p => p[1])) + 2);
+
+    const width = (maxX - minX + 1) * scale;
+    const height = (maxY - minY + 1) * scale;
+    const tileColor = tile => {
+      if ([T.SNOW, T.SNOW2, T.SNOW3, T.SNOW4].includes(tile)) return '#c5d5df';
+      if (tile === T.PATH) return '#927b67';
+      if ([T.FLOOR, T.FLOOR_DARK, T.FLOOR_ATTIC, T.MAT, T.RUG].includes(tile)) return '#907866';
+      if ([T.WALL, T.WALL_WIN, T.GINGER_WALL].includes(tile)) return '#514958';
+      if ([T.ICE, T.ICE2, T.ICE3, T.ICE4].includes(tile)) return '#83c5d4';
+      if ([T.STONE, T.STONE2, T.STONE3].includes(tile)) return '#77818d';
+      return '#697987';
+    };
+
+    const tiles = Object.keys(explored).filter(key => explored[key]).map(key => {
+      const [x, y] = key.split(',').map(Number);
+      if (!Number.isInteger(x) || !Number.isInteger(y) ||
+          x < 0 || y < 0 || x >= M.w || y >= M.h) return '';
+
+      const tile = M.grid[y][x];
+      return `<rect x="${(x - minX) * scale}" y="${(y - minY) * scale}" width="${scale}" height="${scale}" fill="${tileColor(tile)}"/>`;
+    }).join('');
+
+    const marker = (x, y, symbol, color, radius = 3) => {
+      const cx = (x - minX + 0.5) * scale;
+      const cy = (y - minY + 0.5) * scale;
+      return `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" stroke="#17212b" stroke-width="1"/>
+        <text x="${cx}" y="${cy + 2}" text-anchor="middle" font-size="5" font-weight="bold" fill="#17212b">${symbol}</text>`;
+    };
+
+    // Uncollected chests.
+    const chestMarkers = (M.objects || []).filter(o => o.chest && o.prop).map(o => {
+      const p = o.prop;
+      const x = Math.floor(p.x / TS);
+      const y = Math.floor((p.y - 1) / TS);
+      const key = `chest:${mapId}:${Math.round(p.x)}:${Math.round(p.y)}`;
+
+      if (!seen(x, y) || Game.flag(key)) return '';
+      return marker(x, y, 'C', '#f0c45b');
+    }).join('');
+
+    // Known save points.
+    const saveScripts = new Set([
+      'camp_village', 'hearth', 'camp_taiga', 'camp_taiga_s',
+      'camp_bakery', 'camp_lake', 'camp_workshop'
+    ]);
+
+    const saveMarkers = (M.objects || []).filter(o =>
+      saveScripts.has(o.script) && o.prop
+).map(o => {
+      const p = o.prop;
+      const x = Math.floor(p.x / TS);
+      const y = Math.floor((p.y - 1) / TS);
+      if (!seen(x, y)) return '';
+      return marker(x, y, 'S', '#75d69a');
+    }).join('');
+
+    // Discovered exits. Locked exits are shown in red.
+    const exitMarkers = (M.exits || []).map(e => {
+      const r = e.r;
+      const x = Math.floor(((r[0] + r[2]) / 2) / TS);
+      const y = Math.floor(((r[1] + r[3]) / 2) / TS);
+      if (!seen(x, y)) return '';
+
+      const locked = e.lock && e.lock.flag && !Game.flag(e.lock.flag);
+      return marker(x, y, 'E', locked ? '#e47c78' : '#75d69a');
+    }).join('');
+
+    // Discovered NPCs and available quest markers.
+    const npcMarkers = (M.npcs || []).map(npc => {
+      if (npc.hideIf && npc.hideIf(Game)) return '';
+
+      const x = npc.x;
+      const y = npc.y;
+      if (!seen(x, y)) return '';
+
+      let questMark = '';
+
+      if (typeof SIDE !== 'undefined') {
+        for (const id of Object.keys(SIDE)) {
+          const q = SIDE[id];
+          if (q.npc !== npc.id || (q.maps && !q.maps.includes(mapId))) continue;
+          if (Game.flag('sq_' + id + '_done')) continue;
+
+          if (Game.flag('sq_' + id)) {
+            if (Game.sideReady(id)) {
+              questMark = '?';
+              break;
+            }
+          } else if (q.avail && q.avail(Game)) {
+            questMark = questMark || '!';
+          }
+        }
+      }
+
+      if (questMark !== '?' &&
+          typeof STORY_TALK !== 'undefined' &&
+          STORY_TALK[npc.id] &&
+          STORY_TALK[npc.id](Game)) {
+        questMark = '◆';
+      }
+
+      return marker(x, y, questMark || 'N',
+        questMark ? '#ffd15c' : '#83b9ef', 3);
+    }).join('');
+
+    const playerX = (Number(S.x) / TS - minX) * scale;
+    const playerY = (Number(S.y) / TS - minY) * scale;
+    const playerMarker = mapId === S.map
+  ? `<circle cx="${playerX}" cy="${playerY}" r="4" fill="#ffffff" stroke="#2879d0" stroke-width="2"/>`
+  : '';
+
+    const mapName = typeof MAP_NAMES !== 'undefined'
+      ? (MAP_NAMES[mapId] || mapId)
+      : mapId;
+
+    const exploredCount = Object.values(explored).filter(Boolean).length;
+
+    const regionSelector = visitedMaps.length > 1
+      ? `<div class="map-region-selector" aria-label="Visited regions">
+        ${visitedMaps.map(id => {
+          const name = typeof MAP_NAMES !== 'undefined'
+            ? (MAP_NAMES[id] || id)
+            : id;
+
+          return `<button
+            class="map-region-btn ${id === mapId ? 'on' : ''}"
+            data-act="mapregion"
+            data-arg="${id}"
+            aria-pressed="${id === mapId}">
+            ${name}
+          </button>`;
+        }).join('')}
+      </div>`
+    : '';
+
+return `<div class="world-map">
+  ${regionSelector}
+  <h4>${mapName}</h4>
+      <p class="dim">Explore the world to reveal more areas. ${exploredCount} tiles discovered.</p>
+      <div class="world-map-frame">
+        <svg class="world-map-svg" viewBox="0 0 ${width} ${height}"
+          role="img" aria-label="Explored areas of ${mapName}">
+          <rect width="${width}" height="${height}" fill="#101923"/>
+          ${tiles}
+          ${exitMarkers}
+          ${chestMarkers}
+          ${saveMarkers}
+          ${npcMarkers}
+          ${playerMarker}
+        </svg>
+      </div>
+      <div class="map-legend">
+        <span><i class="map-dot player"></i>Player</span>
+        <span><i class="map-dot npc"></i>NPC</span>
+        <span><i class="map-dot quest"></i>Quest</span>
+        <span><i class="map-dot chest"></i>Chest</span>
+        <span><i class="map-dot exit"></i>Exit</span>
+        <span><i class="map-dot save"></i>Save point</span>
+      </div>
+    </div>`;
+  },
+
   journalHTML() {
     const notes = Game.S.journal.map(id => JOURNAL[id]).filter(Boolean);
     return `<div class="journal"><h4>Current objective</h4><p class="obj">${(Game.objective() || '—').replace(/\n/g, '<br>')}</p><h4>Side quests</h4>
@@ -165,6 +374,7 @@ const Menu = {
       case 'reducemotion': Settings.reduceMotion = !Settings.reduceMotion; Settings.save(); break;
       case 'touchmode': Settings.touch = { auto: 'on', on: 'off', off: 'auto' }[Settings.touch]; Settings.save(); Ctl.refreshTouch(); break;
       case 'tab': this.tab = arg; this.opts = {}; this.selItem = null; break;
+      case 'mapregion': this.mapRegion = arg; break;
       case 'sel': this.selItem = arg; this.opts.msg = ''; break;
       case 'use': { const m = Game.useItem(arg); this.opts.msg = m || ''; if (m && m.startsWith('Used')) Sfx.heal(); break; }
       case 'drop': if (Game.has(arg)) Game.remove(arg); this.selItem = null; break;

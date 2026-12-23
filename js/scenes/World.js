@@ -32,7 +32,7 @@ class WorldScene extends Phaser.Scene {
     this.hat = this.add.image(x, y, 'hat_frost').setOrigin(0.5, 1).setVisible(false);
     this.lastTile = { x: Math.floor(x / TS), y: Math.floor((y - 1) / TS) }; this.prevTile = { ...this.lastTile };
     this.spawnNpcs(); this.spawnEnemies(); this.buildLights();
-
+    this.updateExploration();
     this.cx = x; this.cy = y - 10; this.applyCamera(true); this.cameras.main.setBackgroundColor('#05060c').fadeIn(350);
 
     // atmosphere
@@ -138,7 +138,7 @@ class WorldScene extends Phaser.Scene {
   updateMarkers() {
     for (const a of this.npcs) {
       if (!a.qm) continue; let mark = '';
-      for (const id of Object.keys(SIDE)) { const q = SIDE[id]; if (q.npc !== a.def.id || this.mapId !== (q.map || this.mapId) ) continue;
+      for (const id of Object.keys(SIDE)) { const q = SIDE[id]; if (q.npc !== a.def.id || (q.maps && !q.maps.includes(this.mapId))) continue;
         if (Game.flag('sq_' + id + '_done')) continue;
         if (Game.flag('sq_' + id)) { if (Game.sideReady(id)) { mark = '?'; break; } } else if (q.avail && q.avail(Game)) mark = mark || '!'; }
       if (mark !== '?' && STORY_TALK[a.def.id] && STORY_TALK[a.def.id](Game)) mark = '◆';                       // main story: talk to this person next
@@ -202,6 +202,82 @@ class WorldScene extends Phaser.Scene {
     return g;
   }
   tileBlocked(tx, ty) { const M = this.M; return tx < 0 || ty < 0 || tx >= M.w || ty >= M.h || BLOCKING.has(M.grid[ty][tx]); }
+
+
+  updateExploration() {
+    const S = Game.S, M = this.M, p = this.player;
+    if (!S || !M || !p) return;
+
+    if (!S.exploration || typeof S.exploration !== 'object' || Array.isArray(S.exploration)) {
+      S.exploration = {};
+    }
+
+    let explored = S.exploration[this.mapId];
+    if (!explored || typeof explored !== 'object' || Array.isArray(explored)) {
+      explored = S.exploration[this.mapId] = {};
+    }
+
+    // Avoid recalculating discovery when the player barely moves.
+    if (this._revealX !== undefined &&
+        Math.hypot(p.x - this._revealX, p.y - this._revealY) < TS / 2) {
+      return;
+    }
+
+    this._revealX = p.x;
+    this._revealY = p.y;
+
+    // Match the visible lantern radius on dark maps.
+    const radius = Math.max(TS, (Number(Game.stats().lightRadius) || 70) * (M.dark ? 0.62 : 1));
+    const originX = p.x;
+    const originY = p.y - 18;
+    const tx = Math.floor(p.x / TS);
+    const ty = Math.floor((p.y - 1) / TS);
+    const cells = Math.ceil(radius / TS);
+
+    for (let y = Math.max(0, ty - cells); y <= Math.min(M.h - 1, ty + cells); y++) {
+      for (let x = Math.max(0, tx - cells); x <= Math.min(M.w - 1, tx + cells); x++) {
+        const cx = (x + 0.5) * TS;
+        const cy = (y + 0.5) * TS;
+
+        if (Math.hypot(cx - originX, cy - originY) > radius) continue;
+        if (this.explorationLineBlocked(originX, originY, cx, cy)) continue;
+
+        explored[`${x},${y}`] = true;
+      }
+    }
+
+    // Always reveal the tile occupied by the player.
+    explored[`${tx},${ty}`] = true;
+  }
+
+  explorationLineBlocked(x0, y0, x1, y1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+
+    for (let i = 1; i < steps; i++) {
+      const x = x0 + dx * i / steps;
+      const y = y0 + dy * i / steps;
+      const tx = Math.floor(x / TS);
+      const ty = Math.floor(y / TS);
+
+      if (this.tileBlocked(tx, ty)) return true;
+
+      if (this.staticCollision) {
+        const hits = this.staticCollision.query(x, y, x + 1, y + 1);
+        for (const rect of hits) {
+          if (x > rect.x0 && x < rect.x1 && y > rect.y0 && y < rect.y1) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+
+
   // A fresh index belongs to each map instance, including scene restarts.
   initCollisionIndexes(cellSize = TS * 2) {
     const statics = new SpatialHash(cellSize), npcs = new SpatialHash(cellSize);
@@ -360,6 +436,7 @@ class WorldScene extends Phaser.Scene {
   afterPlayerMove() {
     const p = this.player; Game.S.x = p.x; Game.S.y = p.y; Game.S.dir = p.dir;
     const l = this.hist[this.hist.length - 1]; if (!l || Math.hypot(l.x - p.x, l.y - p.y) > 3) { this.hist.push({ x: p.x, y: p.y }); if (this.hist.length > 40) this.hist.shift(); }
+    this.updateExploration();
   }
   syncHat() {
     if (!this.hat.visible) return;
