@@ -558,3 +558,9 @@ body.dlg-choice #touch{display:none!important}                                  
   outline: 2px solid #ffffff;
   outline-offset: 3px;
 }
+
+/* Title screen, inside the scaled 960 × 540 play area. */
+body.menu-open #offline{display:none}
+#offline{position:absolute;left:30px;bottom:36px;background:#090b18ee;border:3px solid #702432;padding:10px 14px;box-shadow:4px 4px #05040a;font: bold 14px "Courier New",monospace;color:#e4bd82;max-width:380px}
+#offline button{background:#201624;color:#e8d8bd;border:2px solid #69303a;margin:8px 6px 0 0;padding:7px 10px;cursor:pointer}
+#offline button:hover,#offline button:focus-visible{background:#702432;border-color:#e2b36e;color:#fff0d2}

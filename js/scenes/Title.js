@@ -72,6 +72,7 @@ class TitleScene extends Phaser.Scene {
       fontFamily: 'Courier New, monospace', fontSize: '10px', color: '#a33b49'
     }).setOrigin(0.5).setDepth(4);
 
+    if (typeof Offline !== 'undefined') Offline.show(this);
     this.refresh();
     const kb = this.input.keyboard;
     kb.on('keydown-UP', () => this.move(-1)); kb.on('keydown-W', () => this.move(-1));
